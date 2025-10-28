@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>jeremoo login</title>
+</head>
+<body>
+    <h1>jeremoo login</h1>
+    
+    <div id="statusMessage">i am waiting...</div>
+    
+    <p>put your buzzcard on the scanner</p>
+    <img src="https://i.pinimg.com/originals/77/ff/54/77ff54276e951333b7c262f0dfb94930.gif">
+    <button id="logoutBtn" onclick="logout()" style="display: none;">Logout</button>
+
+    <script>
+        let checkInterval;
+        
+        function updateStatus(message, type) {
+            const statusEl = document.getElementById('statusMessage');
+            statusEl.textContent = message;
+        }
+        
+        let deniedTimeout = null;
+        let isShowingCountdown = false;
+        
+        function checkAccess() {
+            fetch('/check_access')
+                .then(response => response.json())
+                .then(data => {
+                    console.log('Access check:', data); // Debug logging
+                    
+                    if (data.access_granted && data.authenticated) {
+                        updateStatus('nice', 'success');
+                        console.log('Redirecting to protected page...');
+                        setTimeout(() => {
+                            window.location.href = '/';
+                        }, 1000);
+                    } else if (data.access_granted && !data.authenticated) {
+                        // RFID was scanned, try to authenticate
+                        console.log('RFID detected, authenticating...');
+                        authenticate();
+                    } else if (data.access_denied && !isShowingCountdown) {
+                        updateStatus('😭 try again in 3 seconds...', 'error');
+                        
+                        // Clear any existing timeout
+                        if (deniedTimeout) {
+                            clearTimeout(deniedTimeout);
+                        }
+                        
+                        // Set flag to prevent other denial messages
+                        isShowingCountdown = true;
+                        
+                        // Set timeout to show countdown and reset after 3 seconds
+                        let countdown = 3;
+                        const countdownInterval = setInterval(() => {
+                            countdown--;
+                            if (countdown > 0) {
+                                updateStatus(`😭 try again in ${countdown} seconds...`, 'error');
+                            } else {
+                                clearInterval(countdownInterval);
+                                updateStatus('i am waiting...', 'waiting');
+                                isShowingCountdown = false;
+                            }
+                        }, 1000);
+                        
+                        // Clear the interval after 3 seconds
+                        deniedTimeout = setTimeout(() => {
+                            clearInterval(countdownInterval);
+                            isShowingCountdown = false;
+                        }, 3000);
+                        
+                    } else if (!isShowingCountdown) {
+                        updateStatus('i am waiting...', 'waiting');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error checking access:', error);
+                    updateStatus('Error checking access status', 'error');
+                });
+        }
+        
+        function authenticate() {
+            fetch('/login', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    updateStatus('nice', 'success');
+                    setTimeout(() => {
+                        window.location.href = '/';
+                    }, 1000);
+                } else {
+                    updateStatus('Please scan your RFID card', 'waiting');
+                }
+            })
+            .catch(error => {
+                console.error('Authentication error:', error);
+                updateStatus('Authentication failed', 'error');
+            });
+        }
+        
+        function logout() {
+            fetch('/logout')
+                .then(() => {
+                    window.location.reload();
+                });
+        }
+        
+        // Start checking for access every 200ms for faster response
+        checkInterval = setInterval(checkAccess, 200);
+        
+        // Initial check
+        checkAccess();
+    </script>
+</body>
+</html>

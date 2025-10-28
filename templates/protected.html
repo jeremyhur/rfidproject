@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>jeremoo</title>
+</head>
+<body>
+    <h1>asdifhaksdjfkjasdfsaf</h1>
+    <div id="statusIndicator">buzzcard connected</div>
+    
+    <div id="mainContent">
+        <p>thank you for giving me your buzzcard data</p>
+        
+        <h3>Session Information</h3>
+        <p>Access Time: <span id="accessTime">Loading...</span></p>
+        <p>Session Timeout: 30 minutes</p>
+        <p>Status: <span id="sessionStatus">Active</span></p>
+        
+        <h3>hellaur</h3>
+        <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRp8lMOE92n_uev3ytEoVbB9JT-ejulqmu4uA&s">
+        <p>you will be kicked out in 30 minutes :3</p>
+        
+        <h3>Inspirational Pokemon Generator</h3>
+        <div id="quoteSection">
+            <button id="generateQuoteBtn" onclick="generateQuote()" style="padding: 10px 20px; font-size: 16px; background-color: #4CAF50; color: white; border: none; border-radius: 5px; cursor: pointer;">
+                Generate Random Quote
+            </button>
+            <div id="quoteDisplay" style="margin-top: 20px; padding: 15px; background-color: #f0f0f0; border-radius: 5px; min-height: 60px; display: none;">
+                <h4>Generated Quote:</h4>
+                <p id="quoteText" style="font-style: italic; font-size: 18px; margin: 10px 0;"></p>
+                <p id="quoteStatus" style="color: #666; font-size: 14px;"></p>
+            </div>
+        </div>
+        
+        <button onclick="logout()">Logout</button>
+    </div>
+    
+    <div id="accessDenied" style="display: none;">
+        <h2>sorry</h2>
+        <p>your buzzcard is not valid</p>
+        <a href="/">try again</a>
+    </div>
+
+    <script>
+        let statusCheckInterval;
+        let sessionStartTime;
+        
+        function updateStatus() {
+            fetch('/check_access')
+                .then(response => response.json())
+                .then(data => {
+                    const statusIndicator = document.getElementById('statusIndicator');
+                    const mainContent = document.getElementById('mainContent');
+                    const accessDenied = document.getElementById('accessDenied');
+                    
+                    if (data.access_granted && data.authenticated) {
+                        statusIndicator.textContent = 'buzzcard connected';
+                        mainContent.style.display = 'block';
+                        accessDenied.style.display = 'none';
+                        
+                        // Update session status
+                        document.getElementById('sessionStatus').textContent = 'Active';
+                    } else {
+                        statusIndicator.textContent = 'buzzcard disconnected';
+                        mainContent.style.display = 'none';
+                        accessDenied.style.display = 'block';
+                        
+                        // Update session status
+                        document.getElementById('sessionStatus').textContent = 'Expired';
+                    }
+                })
+                .catch(error => {
+                    console.error('Error checking status:', error);
+                });
+        }
+        
+        function updateAccessTime() {
+            if (sessionStartTime) {
+                const now = new Date();
+                const elapsed = Math.floor((now - sessionStartTime) / 1000);
+                const minutes = Math.floor(elapsed / 60);
+                const seconds = elapsed % 60;
+                document.getElementById('accessTime').textContent = 
+                    `${minutes}:${seconds.toString().padStart(2, '0')} ago`;
+            }
+        }
+        
+        function generateQuote() {
+            const button = document.getElementById('generateQuoteBtn');
+            const quoteDisplay = document.getElementById('quoteDisplay');
+            const quoteText = document.getElementById('quoteText');
+            const quoteStatus = document.getElementById('quoteStatus');
+            
+            // Disable button and show loading
+            button.disabled = true;
+            button.textContent = 'Generating...';
+            quoteDisplay.style.display = 'block';
+            quoteText.textContent = 'Generating Pokemon...';
+            quoteStatus.textContent = 'Please wait...';
+            
+            fetch('/generate_quote')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        quoteText.textContent = data.quote.replace(/\n/g, ' - ');
+                        quoteStatus.textContent = data.message;
+                        quoteStatus.style.color = data.lcd_sent ? '#4CAF50' : '#FF9800';
+                    } else {
+                        quoteText.textContent = 'Error generating quote';
+                        quoteStatus.textContent = data.message;
+                        quoteStatus.style.color = '#f44336';
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    quoteText.textContent = 'Error generating quote';
+                    quoteStatus.textContent = 'Network error occurred';
+                    quoteStatus.style.color = '#f44336';
+                })
+                .finally(() => {
+                    // Re-enable button
+                    button.disabled = false;
+                    button.textContent = 'Generate Random pokman!';
+                });
+        }
+        
+        function logout() {
+            fetch('/logout')
+                .then(() => {
+                    window.location.href = '/';
+                });
+        }
+        
+        // Initialize
+        sessionStartTime = new Date();
+        document.getElementById('accessTime').textContent = 'Just now';
+        
+        // Start status checking
+        statusCheckInterval = setInterval(updateStatus, 1000);
+        
+        // Update access time every second
+        setInterval(updateAccessTime, 1000);
+        
+        // Initial status check
+        updateStatus();
+    </script>
+</body>
+</html>
